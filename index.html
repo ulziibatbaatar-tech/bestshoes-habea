@@ -4131,8 +4131,8 @@ function downloadCSV(filename, headers, rows){
 }
 function exportRisksCSV(list){
   downloadCSV("ХАБЭА_эрсдэл_"+toDay()+".csv",
-    ["№","Эрсдэл","Тайлбар","Тасаг","Ангилал","P давтамж","N үр дагавар","H магадлал","R оноо","Ангилал","Хариуцагч","Хугацаа","Статус","Арга хэмжээ","Бүртгэсэн","Шинэчилсэн"],
-    list.map((r,i)=>[i+1,r.title,r.desc,r.dept,r.cat,r.p,r.n,r.h,r.score,riskLevel(r.score).full,r.owner,r.due,RISK_STATUS[r.status]||r.status,r.measures,r.created,r.updated])
+    ["№","Эрсдэл","Тайлбар","Аюулын эх үүсвэр","Нөлөөлөх хүн","Тасаг","Ангилал","P давтамж","N үр дагавар","H магадлал","R оноо","Түвшин","Арга хэмжээ","Үлдэгдэл P","Үлдэгдэл N","Үлдэгдэл H","Үлдэгдэл R","Үлдэгдэл түвшин","Хариуцагч","Үнэлсэн хүн","Хугацаа","Статус","Хаасан огноо","Бүртгэсэн","Шинэчилсэн"],
+    list.map((r,i)=>[i+1,r.title,r.desc,r.source||"",r.exposed||"",r.dept,r.cat,r.p,r.n,r.h,r.score,riskLevel(r.score).full,r.measures,r.rp||"",r.rn||"",r.rh||"",r.rScore||"",r.rScore?riskLevel(r.rScore).full:"",r.owner,r.assessor||"",r.due,RISK_STATUS[r.status]||r.status,r.closedAt||"",r.created,r.updated])
   );
 }
 function exportAttendanceCSV(date){
@@ -4156,9 +4156,9 @@ function exportInstrCSV(){
 function printRisks(list){
   const rows=list.map((r,i)=>{const lv=riskLevel(r.score);return `<tr>
     <td>${i+1}</td><td><b>${esc(r.title)}</b><br><span style="color:#666">${esc(r.desc)}</span></td>
-    <td>${esc(r.dept)}<br><span style="color:#666">${esc(r.cat)}</span></td>
+    <td>${esc(r.source||"")}${r.exposed?`<br><span style="color:#666">${esc(r.exposed)} хүн</span>`:""}</td><td>${esc(r.dept)}<br><span style="color:#666">${esc(r.cat)}</span></td>
     <td style="text-align:center">${r.p}×${r.n}×${r.h}=<b>${r.score}</b><br><span style="background:${lv.bg};color:${lv.fg};padding:1px 6px;border-radius:8px;font-size:10px">${esc(lv.l)}</span></td>
-    <td>${esc(r.measures)}</td><td>${esc(r.owner)}<br>${esc(r.due||"")}</td><td>${esc(RISK_STATUS[r.status]||r.status)}</td></tr>`;}).join("");
+    <td>${esc(r.measures)}</td><td>${r.rScore?`${r.rp}×${r.rn}×${r.rh}=<b>${r.rScore}</b><br><span style="color:#666">${esc(riskLevel(r.rScore).l)}</span>`:"—"}</td><td>${esc(r.owner)}<br>${esc(r.due||"")}<br><span style="color:#666">${esc(r.assessor||"")}</span></td><td>${esc(RISK_STATUS[r.status]||r.status)}${r.closedAt?`<br><span style="color:#666">${esc(r.closedAt)}</span>`:""}</td></tr>`;}).join("");
   const html=`<!DOCTYPE html><html lang="mn"><head><meta charset="UTF-8"><title>ХАБЭА Эрсдэлийн бүртгэл — ${esc(toDay())}</title>
 <style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;font-size:11px;color:#1a2e1f;padding:14px}
 h1{font-size:15px;background:#1a6a3a;color:#fff;padding:8px;border-radius:4px;text-align:center}
@@ -4166,10 +4166,17 @@ table{width:100%;border-collapse:collapse;margin-top:10px}th{background:#0d3a1f;
 td{padding:5px;border-bottom:1px solid #d6e8da;vertical-align:top}.f{text-align:right;color:#999;font-size:9px;margin-top:8px}
 @media print{@page{size:landscape;margin:10mm}}</style></head><body>
 <h1>BEST SHOES — ХАБЭА ЭРСДЭЛИЙН БҮРТГЭЛ · ${esc(toDay())}</h1>
-<table><thead><tr><th>№</th><th>Эрсдэл</th><th>Тасаг / ангилал</th><th>R = P×N×H</th><th>Хяналтын арга хэмжээ</th><th>Хариуцагч / хугацаа</th><th>Статус</th></tr></thead><tbody>${rows||'<tr><td colspan="7">Бүртгэл байхгүй</td></tr>'}</tbody></table>
+<table><thead><tr><th>№</th><th>Эрсдэл</th><th>Аюулын эх үүсвэр</th><th>Тасаг / ангилал</th><th>R = P×N×H</th><th>Хяналтын арга хэмжээ</th><th>Үлдэгдэл R</th><th>Хариуцагч / үнэлсэн</th><th>Статус / хаасан</th></tr></thead><tbody>${rows||'<tr><td colspan="10">Бүртгэл байхгүй</td></tr>'}</tbody></table>
 <div class="f">Хэвлэсэн: ${esc(new Date().toLocaleString("mn-MN"))} · BEST SHOES LLC — ХАБЭА</div></body></html>`;
   showPrintPreview(html,"Эрсдэлийн бүртгэл "+toDay());
 }
+
+function riskResidual(r){
+  if(!r.rScore)return null;
+  const lv=riskLevel(r.rScore);
+  return{lv,txt:"P"+r.rp+"×N"+r.rn+"×H"+r.rh+" = "+r.rScore+" · "+lv.full};
+}
+function money(n){return Math.round(+n||0).toString().replace(/\B(?=(\d{3})+(?!\d))/g,"'")+"₮";}
 
 // ── Эрсдэлийн UI төлөв (tab солигдсон ч хадгалагдана) ──
 let _riskUI={q:"",status:"active",dept:"",level:"",cell:null};
@@ -4177,7 +4184,7 @@ let _riskPrefill=null;
 
 function showRiskModal(existing,onDone){
   const isNew=!existing;
-  const r=Object.assign({title:"",desc:"",dept:"",cat:RISK_CATS[0],p:3,n:2,h:2,owner:"",measures:"",due:"",status:"open"},existing||{},isNew&&_riskPrefill?_riskPrefill:{});
+  const r=Object.assign({title:"",desc:"",dept:"",cat:RISK_CATS[0],p:3,n:2,h:2,owner:"",measures:"",due:"",status:"open",source:"",exposed:"",assessor:(function(){try{return localStorage.getItem("habea_assessor")||"";}catch(e){return "";}})(),rp:"",rn:"",rh:""},existing||{},isNew&&_riskPrefill?_riskPrefill:{});
   _riskPrefill=null;
   const ov=el("div",{className:"modal-overlay"});
   const mc=el("div",{className:"modal-card",style:{maxWidth:"440px",maxHeight:"92vh",overflowY:"auto"}});
@@ -4189,6 +4196,14 @@ function showRiskModal(existing,onDone){
   const cat=el("select",{className:"sel"});RISK_CATS.forEach(c=>{const o=el("option",{value:c},[c]);if(c===r.cat)o.selected=true;cat.appendChild(o);});
   const mkSel=(map,val)=>{const s=el("select",{className:"sel"});Object.keys(map).forEach(k=>{const o=el("option",{value:k},[map[k]]);if(+k===+val)o.selected=true;s.appendChild(o);});return s;};
   const pSel=mkSel(RISK_P,r.p), nSel=mkSel(RISK_N,r.n), hSel=mkSel(RISK_H,r.h);
+  const source=el("input",{className:"inp",type:"text",placeholder:"Жишээ: цавууны уур, эргэдэг дамжуулга, шал хальтиргаа",value:r.source||"",maxlength:"120"});
+  const exposed=el("input",{className:"inp",type:"number",min:"0",placeholder:"Хэдэн хүнд нөлөөлөх вэ",value:r.exposed===""||r.exposed==null?"":String(r.exposed)});
+  const assessor=el("input",{className:"inp",type:"text",placeholder:"Үнэлгээ хийсэн хүн (нэр / албан тушаал)",value:r.assessor||"",maxlength:"80"});
+  const mkSelB=(map,val)=>{const s=el("select",{className:"sel"});s.appendChild(el("option",{value:""},["— үнэлээгүй —"]));Object.keys(map).forEach(k=>{const o=el("option",{value:k},[map[k]]);if(val!==""&&val!=null&&+k===+val)o.selected=true;s.appendChild(o);});return s;};
+  const rpSel=mkSelB(RISK_P,r.rp), rnSel=mkSelB(RISK_N,r.rn), rhSel=mkSelB(RISK_H,r.rh);
+  const rprev=el("div",{style:{marginTop:"8px",padding:"8px",borderRadius:"10px",textAlign:"center",fontWeight:"700",fontSize:"12px",background:"var(--gp)",color:"var(--mut)"}});
+  const updR=()=>{if(rpSel.value&&rnSel.value&&rhSel.value){const sc=calcR(rpSel.value,rnSel.value,rhSel.value),lv=riskLevel(sc);rprev.style.background=lv.bg;rprev.style.color=lv.fg;rprev.textContent="Үлдэгдэл R = "+rpSel.value+" × "+rnSel.value+" × "+rhSel.value+" = "+sc+" · "+lv.full;}else{rprev.style.background="var(--gp)";rprev.style.color="var(--mut)";rprev.textContent="Үлдэгдэл эрсдэл үнэлэгдээгүй (P, N, H гурвыг сонгоно)";}};
+  [rpSel,rnSel,rhSel].forEach(s=>s.onchange=updR);updR();
   const prev=el("div",{style:{marginTop:"10px",padding:"10px",borderRadius:"10px",textAlign:"center",fontWeight:"700",fontSize:"13px"}});
   const prevAct=el("div",{style:{fontSize:"11px",marginTop:"6px",color:"var(--mut)",lineHeight:"1.5"}});
   const upd=()=>{const sc=calcR(pSel.value,nSel.value,hSel.value),lv=riskLevel(sc);prev.style.background=lv.bg;prev.style.color=lv.fg;prev.textContent="R = "+pSel.value+" × "+nSel.value+" × "+hSel.value+" = "+sc+" · "+lv.full;prevAct.textContent=lv.act;};
@@ -4197,9 +4212,15 @@ function showRiskModal(existing,onDone){
   const owner=el("input",{className:"inp",type:"text",placeholder:"Хариуцагч (нэр / албан тушаал)",value:r.owner||""});
   const due=el("input",{className:"inp",type:"date",value:r.due||""});
   const st=el("select",{className:"sel"});Object.keys(RISK_STATUS).forEach(k=>{const o=el("option",{value:k},[RISK_STATUS[k]]);if(k===r.status)o.selected=true;st.appendChild(o);});
-  [["Эрсдэлийн нэр *",title],["Тайлбар",desc],["Тасаг",dept],["Ангилал",cat],["P — Зөрчил үүсэх давтамж",pSel],["N — Зөрчлөөс үүсэх үр дагавар",nSel],["H — Зөрчлөөс үүсэх магадлал",hSel]].forEach(([t,n])=>{mc.appendChild(L(t));mc.appendChild(n);});
+  [["Эрсдэлийн нэр *",title],["Тайлбар",desc],["Аюулын эх үүсвэр",source],["Нөлөөлөх хүний тоо",exposed],["Тасаг",dept],["Ангилал",cat],["P — Зөрчил үүсэх давтамж",pSel],["N — Зөрчлөөс үүсэх үр дагавар",nSel],["H — Зөрчлөөс үүсэх магадлал",hSel]].forEach(([t,n])=>{mc.appendChild(L(t));mc.appendChild(n);});
   mc.appendChild(prev);mc.appendChild(prevAct);
-  [["Хяналтын арга хэмжээ",measures],["Хариуцагч",owner],["Биелүүлэх хугацаа",due],["Статус",st]].forEach(([t,n])=>{mc.appendChild(L(t));mc.appendChild(n);});
+  mc.appendChild(L("Хяналтын арга хэмжээ"));mc.appendChild(measures);
+  mc.appendChild(h("div",{style:{height:"1px",background:"var(--bdr)",margin:"14px 0 4px"}}));
+  mc.appendChild(h("div",{className:"inp-label",style:{fontWeight:"700"}},["🔁 Үлдэгдэл эрсдэл (арга хэмжээ авсны дараах дахин үнэлгээ)"]));
+  [["P — давтамж",rpSel],["N — үр дагавар",rnSel],["H — магадлал",rhSel]].forEach(([t,n])=>{mc.appendChild(L(t));mc.appendChild(n);});
+  mc.appendChild(rprev);
+  mc.appendChild(h("div",{style:{height:"1px",background:"var(--bdr)",margin:"14px 0 4px"}}));
+  [["Хариуцагч",owner],["Үнэлсэн хүн",assessor],["Биелүүлэх хугацаа",due],["Статус",st]].forEach(([t,n])=>{mc.appendChild(L(t));mc.appendChild(n);});
   const row=h("div",{style:{display:"flex",gap:"8px",marginTop:"16px"}});
   const cancel=el("button",{className:"btn btn-o",style:{flex:"1"}},["Цуцлах"]);cancel.onclick=()=>ov.remove();
   const save=el("button",{className:"btn btn-p",style:{flex:"1"}},["Хадгалах"]);
@@ -4210,11 +4231,15 @@ function showRiskModal(existing,onDone){
       id:(existing&&existing.id)||("r"+Date.now()+Math.random().toString(36).slice(2,6)),
       title:title.value.trim(),desc:desc.value.trim(),dept:dept.value,cat:cat.value,p,n,h:hh,s:n,score:p*n*hh,
       owner:owner.value.trim(),measures:measures.value.trim(),due:due.value,status:st.value,
+      source:source.value.trim(),exposed:exposed.value===""?"":Math.max(0,+exposed.value||0),assessor:assessor.value.trim(),
+      rp:(rpSel.value&&rnSel.value&&rhSel.value)?+rpSel.value:"",rn:(rpSel.value&&rnSel.value&&rhSel.value)?+rnSel.value:"",rh:(rpSel.value&&rnSel.value&&rhSel.value)?+rhSel.value:"",
+      rScore:(rpSel.value&&rnSel.value&&rhSel.value)?calcR(rpSel.value,rnSel.value,rhSel.value):"",
       created:(existing&&existing.created)||now,updated:now,
       closedAt:st.value==="closed"?((existing&&existing.closedAt)||now):""
     });
     const all=getRisks();const i=all.findIndex(x=>x.id===rec.id);
     if(i>=0)all[i]=rec;else all.push(rec);
+    try{if(rec.assessor)localStorage.setItem("habea_assessor",rec.assessor);}catch(e){}
     saveRisks(all);ov.remove();toast(isNew?"Эрсдэл бүртгэгдлээ ✓":"Хадгалагдлаа ✓");onDone();
   };
   row.appendChild(cancel);row.appendChild(save);mc.appendChild(row);
@@ -4304,11 +4329,16 @@ function buildRisksTab(body,rerender){
       info.appendChild(h("div",{style:{fontSize:"11px",color:"var(--mut)",marginTop:"2px"}},[(r.dept||"Тасаг заагаагүй")+" · "+r.cat+" · P"+r.p+"×N"+r.n+"×H"+r.h]));
       info.appendChild(h("div",{style:{fontSize:"11px",marginTop:"4px",color:"var(--mut)",fontStyle:"italic",lineHeight:"1.4"}},[lv.act]));
       if(r.desc)info.appendChild(h("div",{style:{fontSize:"12px",marginTop:"6px",lineHeight:"1.45"}},[r.desc]));
+      if(r.source||r.exposed)info.appendChild(h("div",{style:{fontSize:"11px",marginTop:"5px",color:"var(--mut)"}},["☢️ "+(r.source||"—")+(r.exposed?" · 👥 "+r.exposed+" хүн":"")]));
       if(r.measures)info.appendChild(h("div",{style:{fontSize:"12px",marginTop:"6px",background:"var(--gp)",borderRadius:"8px",padding:"7px 9px",lineHeight:"1.45"}},["🛠️ "+r.measures]));
+      const rs=riskResidual(r);
+      if(rs)info.appendChild(h("div",{style:{marginTop:"6px"}},[h("span",{style:{background:rs.lv.bg,color:rs.lv.fg,padding:"3px 9px",borderRadius:"10px",fontSize:"10.5px",fontWeight:"700"}},["🔁 Үлдэгдэл: "+rs.txt])]));
       top.appendChild(info);card.appendChild(top);
       const meta=el("div",{style:{display:"flex",gap:"6px",flexWrap:"wrap",alignItems:"center",marginTop:"10px"}});
       meta.appendChild(el("span",{className:"badge "+(r.status==="closed"?"bg-g":r.status==="progress"?"bg-b":"bg-o")},[RISK_STATUS[r.status]||r.status]));
       if(r.owner)meta.appendChild(el("span",{className:"badge bg-blk"},["👤 "+r.owner]));
+      if(r.assessor)meta.appendChild(el("span",{className:"badge bg-blk"},["🧾 "+r.assessor]));
+      if(r.status==="closed"&&r.closedAt)meta.appendChild(el("span",{className:"badge bg-g"},["✅ Хаасан "+r.closedAt]));
       if(r.due)meta.appendChild(el("span",{className:"badge "+(od?"bg-r":"bg-blk")},[(od?"⏰ Хэтэрсэн · ":"📅 ")+r.due]));
       card.appendChild(meta);
       const btns=el("div",{style:{display:"flex",gap:"6px",marginTop:"10px"}});
@@ -4495,7 +4525,7 @@ function buildDashboard(body,workers,go){
 // ════════════════════════════════════════════════════════════
 let _rptKind="dash";
 let _rptRange=(()=>{const p=_getUBDate();return{from:p.year+"-"+p.month+"-01",to:p.year+"-"+p.month+"-"+p.day};})();
-const RPT_KINDS=[["dash","📊 Dashboard"],["att","🖊️ Ирц · гарын үсэг"],["risk","⚠️ Эрсдэл"],["hazard","🚨 Аюул"],["incident","🩹 Осол"]];
+const RPT_KINDS=[["dash","📊 Dashboard"],["att","🖊️ Ирц · гарын үсэг"],["risk","⚠️ Эрсдэл"],["hazard","🚨 Аюул"],["incident","🩹 Осол"],["ppe","🦺 ХХХ"]];
 
 function rptSegment(body,rerender){
   const seg=el("div",{className:"rpt-seg"});
@@ -4518,18 +4548,56 @@ function collectReport(kind){
   if(kind==="incident"){
     const L=getReports().filter(r=>r.type==="incident"&&inRange((r.fields||{}).incDate||r.date)).sort((a,b)=>String((a.fields||{}).incDate||a.date).localeCompare(String((b.fields||{}).incDate||b.date)));
     const hurt=L.filter(r=>(r.fields||{}).injury&&r.fields.injury!==INJ_LEVELS[0]).length;
+    const loss=r=>(+(r.fields||{}).propCost||0)+(+(r.fields||{}).medCost||0);
+    const totLoss=L.reduce((a,r)=>a+loss(r),0),totLost=L.reduce((a,r)=>a+(+(r.fields||{}).lostDays||0),0);
+    const who=f=>(f.injured||"—")+(f.injuredAge?" · "+f.injuredAge+" нас":"")+(f.injuredPos?" · "+f.injuredPos:"")+(f.injuredExp?" · ажилласан "+f.injuredExp:"")+(f.bodyPart?" · "+f.bodyPart:"");
     return{title:"Ослын бүртгэлийн тайлан",per,
-      sum:[["Нийт осол",L.length],["Гэмтэлтэй",hurt],["Бараг осол",L.filter(r=>(r.fields||{}).incType===INC_TYPES[1]).length],["Хүнд/нас баралт",L.filter(r=>/Хүнд|Нас баралт/.test((r.fields||{}).injury||"")).length],["Шийдвэрлэсэн",L.filter(r=>r.status==="done").length]],
-      cols:["№","Огноо / цаг","Гэмтсэн хүн","Мэдээлэгч · тасаг","Төрөл","Газар","Гэмтлийн зэрэг","Юу болсон","Авсан хамгаалах арга хэмжээ","Гэрч","Төлөв"],
-      rows:L.map((r,i)=>{const f=r.fields||{};return[i+1,(f.incDate||r.date)+" "+(f.incTime||""),f.injured||"—",r.name+" · "+(r.dept||""),f.incType||"",f.place||"",f.injury||"",f.desc||"",[f.action,r.note].filter(Boolean).join(" · ")||"—",f.witness||"—",REPORT_STATUS[r.status]||r.status];})};
+      sum:[["Нийт осол",L.length],["Гэмтэлтэй",hurt],["Бараг осол",L.filter(r=>(r.fields||{}).incType===INC_TYPES[1]).length],["Хүнд/нас баралт",L.filter(r=>/Хүнд|Нас баралт/.test((r.fields||{}).injury||"")).length],["Алдсан ажлын өдөр",totLost],["Нийт хохирол",money(totLoss)],["Акт үйлдсэн",L.filter(r=>(r.fields||{}).actNo).length+"/"+L.length],["Шийдвэрлэсэн",L.filter(r=>r.status==="done").length]],
+      cols:["№","Огноо / цаг","Гэмтсэн хүн (дэлгэрэнгүй)","Мэдээлэгч · тасаг","Төрөл","Газар","Гэмтлийн зэрэг","Юу болсон","Авсан яаралтай арга хэмжээ","Гэрч","Төлөв"],
+      rows:L.map((r,i)=>{const f=r.fields||{};return[i+1,(f.incDate||r.date)+" "+(f.incTime||""),who(f),r.name+" · "+(r.dept||""),f.incType||"",f.place||"",f.injury||"",f.desc||"",[f.action,r.note].filter(Boolean).join(" · ")||"—",f.witness||"—",REPORT_STATUS[r.status]||r.status];}),
+      extra:[{title:"Ослын судалгаа, хохирол, акт",per,
+        sum:[["Судалсан",L.filter(r=>(r.fields||{}).cause||(r.fields||{}).causeNote).length+"/"+L.length],["Эд хөрөнгийн хохирол",money(L.reduce((a,r)=>a+(+(r.fields||{}).propCost||0),0))],["Эмчилгээний зардал",money(L.reduce((a,r)=>a+(+(r.fields||{}).medCost||0),0))],["Нийт хохирол",money(totLoss)],["Алдсан ажлын өдөр",totLost]],
+        cols:["№","Огноо","Төрөл · газар","Ослын шалтгаан","Давтагдахаас сэргийлэх арга хэмжээ","Хариуцагч · хугацаа","Эд хөрөнгийн хохирол","Эмчилгээний зардал","Нийт хохирол","Алдсан ажлын өдөр","Ослын акт","Шалгасан"],
+        rows:L.map((r,i)=>{const f=r.fields||{};return[i+1,f.incDate||r.date,(f.incType||"")+" · "+(f.place||""),[f.cause,f.causeNote].filter(Boolean).join(" — ")||"Судлаагүй",f.prevent||"—",[f.prevOwner,f.prevDue].filter(Boolean).join(" · ")||"—",money(f.propCost),money(f.medCost),money(loss(r)),f.lostDays||0,f.actNo?("№"+f.actNo+(f.actDate?" · "+f.actDate:"")):"—",f.investigator||"—"];})}]};
+  }
+  if(kind==="ppe"){
+    const L=getPPE().filter(x=>inRange(x.issued)).sort((a,b)=>a.issued.localeCompare(b.issued)||String(a.worker).localeCompare(String(b.worker),"mn"));
+    const amt=x=>(+x.price||0)*(+x.qty||1);
+    const tot=L.reduce((a,x)=>a+amt(x),0),qty=L.reduce((a,x)=>a+(+x.qty||1),0);
+    const depts=getPpeDepts(),W=getWrks();
+    const sts=W.filter(w=>depts.indexOf(w.department)>=0).map(w=>({w,st:ppeState(w)}));
+    const full=sts.filter(x=>!x.st.none&&!x.st.missing.length).length,none=sts.filter(x=>x.st.none).length,soon=sts.filter(x=>x.st.soon.length).length;
+    const byItem={};L.forEach(x=>{const k=ppeItem(x.item).l;(byItem[k]=byItem[k]||{q:0,n:0,a:0});byItem[k].q+=+x.qty||1;byItem[k].n++;byItem[k].a+=amt(x);});
+    const short=sts.filter(x=>x.st.missing.length).sort((a,b)=>deptRankPpe(a.w.department)-deptRankPpe(b.w.department)||String(a.w.name).localeCompare(String(b.w.name),"mn"));
+    return{title:"ХХХ олголтын тайлан",per,
+      sum:[["Олголт",L.length],["Нийт тоо ширхэг",qty],["Хүн",new Set(L.map(x=>normName(x.worker))).size],["Нийт зардал",tot?money(tot):"—"],["Бүрэн хангагдсан",full+"/"+sts.length],["Дутуу",sts.length-full-none],["Олгоогүй",none],["Солих дөхсөн",soon]],
+      cols:["№","Олгосон огноо","Ажилтан","Тасаг","ХХХ","Хэмжээ","Тоо","Нэгж үнэ","Дүн","Хэрэглэх хугацаа","Солих огноо","Олгосон хүн","Гарын үсэг"],
+      rows:L.map((x,i)=>[i+1,x.issued,x.worker,x.dept||"",ppeItem(x.item).l,x.size||"",x.qty,x.price?money(x.price):"—",x.price?money(amt(x)):"—",periodTxt(x.months,x.days),x.due,x.issuer||"—",x.sig?"✓":"—"]),
+      extra:[
+        {title:"Тасаг тус бүрийн ХХХ хангалт (одоогийн байдлаар)",per:"Огноо: "+toDay(),
+          sum:[["Нийт ажилтан",sts.length],["Бүрэн",full],["Хангалт",(sts.length?Math.round(full/sts.length*100):0)+"%"]],
+          cols:["Тасаг","Ажилтан","Бүрэн хангагдсан","Дутуу","Олгоогүй","Солих дөхсөн (14 хоног)","Хангалт %","Шаардлагатай ХХХ"],
+          rows:depts.map(d=>{const s=sts.filter(x=>x.w.department===d),f=s.filter(x=>!x.st.none&&!x.st.missing.length).length,n=s.filter(x=>x.st.none).length;return[d,s.length,f,s.length-f-n,n,s.filter(x=>x.st.soon.length).length,(s.length?Math.round(f/s.length*100)+"%":"—"),getPpeReq(d).map(k=>ppeItem(k).l).join(", ")];})},
+        {title:"ХХХ-ийн төрлөөр (сонгосон хугацаа)",per,
+          sum:[["Нийт зардал",tot?money(tot):"—"],["Нийт тоо",qty]],
+          cols:["ХХХ-ийн нэр","Олголтын тоо","Нийт тоо ширхэг","Нийт дүн"],
+          rows:Object.keys(byItem).sort().map(k=>[k,byItem[k].n,byItem[k].q,byItem[k].a?money(byItem[k].a):"—"])},
+        {title:"Дутуу / хугацаа дууссан ХХХ-тэй ажилтан",per:"Огноо: "+toDay(),
+          sum:[["Ажилтан",short.length]],
+          cols:["№","Ажилтан","Тасаг","Албан тушаал","Дутуу ХХХ"],
+          rows:short.map((x,i)=>[i+1,x.w.name,x.w.department||"",x.w.position||"",x.st.missing.map(k=>ppeItem(k).l).join(", ")])}
+      ]};
   }
   const L=getRisks().filter(r=>inRange(r.created)).sort((a,b)=>b.score-a.score);
   const cnt=k=>L.filter(r=>riskLevel(r.score).k===k).length;
+  const resid=L.filter(r=>r.rScore);
   return{title:"Эрсдлийн үнэлгээний тайлан (R = P × N × H)",per,
-    sum:[["Нийт",L.length],["A",cnt("A")],["B",cnt("B")],["C",cnt("C")],["D",cnt("D")],["E",cnt("E")],["Хаагдсан",L.filter(r=>r.status==="closed").length]],
-    cols:["№","Огноо","Эрсдэл","Тасаг · ангилал","P","N","H","R","Түвшин","Хамгаалах арга хэмжээ","Хариуцагч · хугацаа","Төлөв"],
-    rows:L.map((r,i)=>[i+1,r.created,r.title+(r.desc?" — "+r.desc:""),(r.dept||"—")+" · "+r.cat,r.p,r.n,r.h,r.score,riskLevel(r.score).full,r.measures||"—",(r.owner||"—")+(r.due?" · "+r.due:""),RISK_STATUS[r.status]||r.status])};
+    sum:[["Нийт",L.length],["A",cnt("A")],["B",cnt("B")],["C",cnt("C")],["D",cnt("D")],["E",cnt("E")],["Үлдэгдэл үнэлсэн",resid.length],["Хаагдсан",L.filter(r=>r.status==="closed").length]],
+    cols:["№","Огноо","Эрсдэл","Аюулын эх үүсвэр · нөлөөлөх хүн","Тасаг · ангилал","P×N×H = R","Түвшин","Хамгаалах арга хэмжээ","Үлдэгдэл эрсдэл","Хариуцагч · хугацаа","Үнэлсэн хүн","Хаасан огноо","Төлөв"],
+    rows:L.map((r,i)=>[i+1,r.created,r.title+(r.desc?" — "+r.desc:""),(r.source||"—")+(r.exposed?" · "+r.exposed+" хүн":""),(r.dept||"—")+" · "+r.cat,r.p+"×"+r.n+"×"+r.h+" = "+r.score,riskLevel(r.score).full,r.measures||"—",r.rScore?(r.rp+"×"+r.rn+"×"+r.rh+" = "+r.rScore+" · "+riskLevel(r.rScore).full):"—",(r.owner||"—")+(r.due?" · "+r.due:""),r.assessor||"—",r.closedAt||"—",RISK_STATUS[r.status]||r.status])};
 }
+function deptRankPpe(d){const i=getPpeDepts().indexOf(d);return i<0?99:i;}
+function collectAll(kind){const d=collectReport(kind);return[d].concat(d.extra||[]);}
 
 function reportDocHTML(secs){
   const ms=mgrSigInfo();
@@ -4574,18 +4642,25 @@ function buildTypedReport(body,rerender){
 
   // Дүн
   const sr=el("div",{className:"rpt-sum fadeUp"});
-  d.sum.forEach(x=>sr.appendChild(h("div",{className:"rpt-sum-b"},[h("div",{className:"rpt-sum-v"},[String(x[1])]),h("div",{className:"rpt-sum-l"},[x[0]])])));
+  d.sum.forEach(x=>sr.appendChild(h("div",{className:"rpt-sum-b"},[h("div",{className:"rpt-sum-v",style:String(x[1]).length>6?{fontSize:"14px"}:{}},[String(x[1])]),h("div",{className:"rpt-sum-l"},[x[0]])])));
   body.appendChild(sr);
   // Үйлдэл
   const act=el("div",{style:{display:"flex",gap:"8px",flexWrap:"wrap",marginBottom:"12px"}});
-  const pb=el("button",{className:"btn btn-p btn-sm",style:{flex:"1"}},["🖨️ Хэвлэх (A4)"]);pb.onclick=()=>printReportDoc([d]);
+  const pb=el("button",{className:"btn btn-p btn-sm",style:{flex:"1"}},["🖨️ Хэвлэх (A4)"]);pb.onclick=()=>printReportDoc(collectAll(_rptKind));
   const cb=el("button",{className:"btn btn-o btn-sm",style:{flex:"1"}},["⬇️ Excel (CSV)"]);cb.onclick=()=>downloadCSV("ХАБЭА_"+_rptKind+"_"+toDay()+".csv",d.cols,d.rows);
-  const ab=el("button",{className:"btn btn-o btn-sm",style:{flex:"1 1 100%"}},["🗂️ Бүх 3 тайланг нэг баримтаар хэвлэх (Эрсдэл + Аюул + Осол)"]);
-  ab.onclick=()=>printReportDoc(["risk","hazard","incident"].map(collectReport));
+  const ab=el("button",{className:"btn btn-o btn-sm",style:{flex:"1 1 100%"}},["🗂️ Бүх 4 тайланг нэг баримтаар хэвлэх (Эрсдэл + Аюул + Осол + ХХХ)"]);
+  ab.onclick=()=>printReportDoc(["risk","hazard","incident","ppe"].reduce((a,k)=>a.concat(collectAll(k)),[]));
   act.appendChild(pb);act.appendChild(cb);act.appendChild(ab);body.appendChild(act);
-  // Хүснэгт
+  // Хүснэгт(үүд)
+  rptTable(body,d,false);
+  (d.extra||[]).forEach(x=>rptTable(body,x,true));
+}
+function rptTable(body,d,withCsv){
   const card=el("div",{className:"card fadeUp",style:{padding:"0",overflow:"hidden"}});
-  card.appendChild(h("div",{style:{padding:"14px 16px 6px"}},[h("div",{className:"card-head",style:{marginBottom:"2px"}},[d.title]),h("div",{style:{fontSize:"11px",color:"var(--mut)"}},[d.per+" · "+d.rows.length+" бүртгэл"])]));
+  const hd=h("div",{style:{padding:"14px 16px 6px",display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"8px"}},[h("div",{},[h("div",{className:"card-head",style:{marginBottom:"2px"}},[d.title]),h("div",{style:{fontSize:"11px",color:"var(--mut)"}},[d.per+" · "+d.rows.length+" мөр"])])]);
+  if(withCsv){const cb=el("button",{className:"btn btn-o btn-sm",style:{flexShrink:"0"}},["⬇️ CSV"]);cb.onclick=()=>downloadCSV("ХАБЭА_"+d.title.replace(/[^A-Za-zА-Яа-яӨөҮүЁё0-9 ]/g,"").trim().replace(/ +/g,"_")+"_"+toDay()+".csv",d.cols,d.rows);hd.appendChild(cb);}
+  card.appendChild(hd);
+  if(withCsv&&d.sum&&d.sum.length){const sr=el("div",{className:"rpt-sum",style:{padding:"0 12px 8px"}});d.sum.forEach(x=>sr.appendChild(h("div",{className:"rpt-sum-b"},[h("div",{className:"rpt-sum-v",style:String(x[1]).length>6?{fontSize:"14px"}:{}},[String(x[1])]),h("div",{className:"rpt-sum-l"},[x[0]])])));card.appendChild(sr);}
   const wrap=el("div",{className:"rpt-scroll"});
   const tb=el("table",{className:"rpt-t"});
   tb.appendChild(h("thead",{},[h("tr",{},d.cols.map(c=>h("th",{},[c])))]));
@@ -4677,7 +4752,7 @@ function showPpeCard(w,onClose){
     if(!st.mine.length)mc.appendChild(h("div",{style:{fontSize:"12px",color:"var(--mut)",padding:"8px 0"}},["Олголт бүртгэгдээгүй байна"]));
     st.mine.slice().sort((a,b)=>b.issued.localeCompare(a.issued)).forEach(x=>{
       const dl=daysTo(x.due),row=el("div",{style:{display:"flex",gap:"8px",alignItems:"center",padding:"8px 0",borderBottom:"1px solid var(--gp)",fontSize:"12px"}});
-      row.appendChild(h("div",{style:{flex:"1",minWidth:"0"}},[h("div",{style:{fontWeight:"700"}},[ppeItem(x.item).l+(x.size?" · "+x.size:"")+" × "+x.qty]),h("div",{style:{color:"var(--mut)",fontSize:"11px"}},["Олгосон "+x.issued+" · "+periodTxt(x.months,x.days)+" · солих "+x.due+(x.issuer?" · "+x.issuer:"")])]));
+      row.appendChild(h("div",{style:{flex:"1",minWidth:"0"}},[h("div",{style:{fontWeight:"700"}},[ppeItem(x.item).l+(x.size?" · "+x.size:"")+" × "+x.qty]),h("div",{style:{color:"var(--mut)",fontSize:"11px"}},["Олгосон "+x.issued+" · "+periodTxt(x.months,x.days)+" · солих "+x.due+(x.issuer?" · "+x.issuer:"")+(x.price?" · "+money(x.price*x.qty):"")])]));
       if(x.sig)row.appendChild(el("img",{src:x.sig,style:{height:"28px",maxWidth:"60px",border:"1px solid var(--bdr)",borderRadius:"4px",background:"#fff"}}));
       row.appendChild(el("span",{className:"badge "+(dl<0?"bg-r":dl<=14?"bg-b":"bg-g")},[dl<0?"Дууссан":dl+" өдөр"]));
       const d=el("button",{className:"btn btn-d btn-sm",style:{padding:"4px 8px"}},["✕"]);
@@ -4699,9 +4774,10 @@ function showPpeCard(w,onClose){
     const endPrev=h("div",{style:{fontSize:"11px",color:"var(--g)",fontWeight:"700",marginTop:"6px"}},[""]);
     const updEnd=()=>{if(!dt.value){endPrev.textContent="";return;}const e=addDaysMn(addMonthsMn(isoToMn(dt.value),+mo.value||0),+dy.value||0);endPrev.textContent="⏳ Солих огноо: "+e+" ("+periodTxt(+mo.value||0,+dy.value||0)+")";};
     [mo,dy,dt].forEach(n=>{n.oninput=updEnd;n.onchange=updEnd;});updEnd();
+    const unitPrice=el("input",{className:"inp",type:"number",min:"0",placeholder:"Нэгж үнэ ₮ (сонголттой)"});
     const iss=el("input",{className:"inp",type:"text",placeholder:"Олгосон хүн (нярав / ХАБ)",maxlength:"60",value:localStorage.getItem("habea_ppe_issuer")||""});
     const g=el("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"8px"}});
-    g.appendChild(h("div",{},[L("Хэмжээ"),sz]));g.appendChild(h("div",{},[L("Тоо"),qt]));
+    g.appendChild(h("div",{},[L("Хэмжээ"),sz]));g.appendChild(h("div",{},[L("Тоо"),qt]));g.appendChild(h("div",{style:{gridColumn:"1 / -1"}},[L("Нэгж үнэ ₮"),unitPrice]));
     g.appendChild(h("div",{style:{gridColumn:"1 / -1"}},[L("Олгосон огноо"),dt]));g.appendChild(h("div",{},[L("Хэрэглэх хугацаа · сар"),mo]));g.appendChild(h("div",{},[L("Хэрэглэх хугацаа · өдөр"),dy]));
     mc.appendChild(L("ХХХ-ийн нэр"));mc.appendChild(it);mc.appendChild(g);mc.appendChild(endPrev);mc.appendChild(L("Олгосон хүн"));mc.appendChild(iss);
     const sp=sigPad();mc.appendChild(h("div",{style:{marginTop:"10px"}},[sp.node]));
@@ -4710,7 +4786,7 @@ function showPpeCard(w,onClose){
       if(!dt.value)return toast("Огноо оруулна уу","err");
       const M=Math.max(0,+mo.value||0),D=Math.max(0,+dy.value||0);if(!M&&!D)return toast("Хэрэглэх хугацаа (сар эсвэл өдөр) оруулна уу","err");
       const issued=isoToMn(dt.value);
-      const rec={id:"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),worker:w.name,dept:w.department||"",item:it.value,size:sz.value.trim(),qty:Math.max(1,+qt.value||1),issued,months:M,days:D,due:addDaysMn(addMonthsMn(issued,M),D),issuer:iss.value.trim(),sig:sp.data()};
+      const rec={id:"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),worker:w.name,dept:w.department||"",item:it.value,size:sz.value.trim(),qty:Math.max(1,+qt.value||1),issued,months:M,days:D,due:addDaysMn(addMonthsMn(issued,M),D),issuer:iss.value.trim(),price:Math.max(0,+unitPrice.value||0),sig:sp.data()};
       const all=getPPE();all.push(rec);savePPE(all);
       try{localStorage.setItem("habea_ppe_issuer",rec.issuer);}catch(e){}
       toast("ХХХ олголт бүртгэгдлээ ✓");draw();
@@ -4768,10 +4844,10 @@ function exportPpeCSV(depts){
   const rows=[];
   getWrks().filter(w=>depts.indexOf(w.department)>=0).forEach(w=>{
     const mine=getPPE().filter(x=>normName(x.worker)===normName(w.name));
-    if(!mine.length)rows.push([w.department,w.name,w.position,"","","","","","","Олгоогүй"]);
-    mine.forEach(x=>rows.push([w.department,w.name,w.position,ppeItem(x.item).l,x.size,x.qty,x.issued,x.due,x.issuer,daysTo(x.due)<0?"Дууссан":"Хүчинтэй"]));
+    if(!mine.length)rows.push([w.department,w.name,w.position,"","","","","","","Олгоогүй","",""]);
+    mine.forEach(x=>rows.push([w.department,w.name,w.position,ppeItem(x.item).l,x.size,x.qty,x.issued,x.due,x.issuer,daysTo(x.due)<0?"Дууссан":"Хүчинтэй",x.price||"",x.price?x.price*x.qty:""]));
   });
-  downloadCSV("ХАБЭА_ХХХ_олголт_"+toDay()+".csv",["Тасаг","Нэр","Албан тушаал","ХХХ","Хэмжээ","Тоо","Олгосон","Солих","Олгосон хүн","Төлөв"],rows);
+  downloadCSV("ХАБЭА_ХХХ_олголт_"+toDay()+".csv",["Тасаг","Нэр","Албан тушаал","ХХХ","Хэмжээ","Тоо","Олгосон","Солих","Олгосон хүн","Төлөв","Нэгж үнэ ₮","Дүн ₮"],rows);
 }
 
 // ── Тохиргоо (4 тасаг + шаардлагатай ХХХ) ──
@@ -5012,6 +5088,7 @@ const REPORT_STATUS={new:"Шинэ",seen:"Хянаж байна",done:"Шийд�
 const INC_TYPES=["Гэмтэл","Бараг осол (гэмтэлгүй)","Эд хөрөнгийн хохирол","Гал түймэр","Хордлого / химийн бодис","Бусад"];
 const INJ_LEVELS=["Байхгүй","Хөнгөн (анхны тусламж)","Дунд (эмчилгээ шаардсан)","Хүнд (эмнэлэгт хэвтсэн)","Нас баралт"];
 const URGENCY=["Энгийн","Яаралтай — шууд арилгах шаардлагатай"];
+const INC_CAUSES=["Хүний хүчин зүйл (анхаарал сулрал, яарсан)","Зааварчилгаа / сургалт дутуу","ХХХ ашиглаагүй эсвэл дутуу","Тоног төхөөрөмжийн гэмтэл / хамгаалалтгүй","Ажлын байрны зохион байгуулалт, орчин (шал, гэрэл, чийг)","Ажиллах журам зөрчсөн","Бусад"];
 
 function newReportsCount(){return getReports().filter(r=>r.status==="new").length;}
 function repLabel(r){const f=r.fields||{};return r.type==="hazard"?(f.hazardType||"Аюул")+(f.place?" · "+f.place:""):r.type==="risk"?(f.title||"Эрсдэл"):(f.incType||"Осол")+(f.place?" · "+f.place:"");}
@@ -5020,6 +5097,9 @@ async function flushReports(){
   if(!syncOn())return;
   const all=getReports();let ch=false;
   for(const r of all){
+    if(r.dirty){
+      try{const res=await postToSheets({action:"updateReport",id:r.id,payload:JSON.stringify(r.fields||{})});if(res&&res.ok){delete r.dirty;ch=true;}}catch(e){}
+    }
     if(r.synced)continue;
     try{
       const res=await postToSheets({action:"addReport",id:r.id,type:r.type,date:r.date,time:r.time,name:r.name,dept:r.dept,payload:JSON.stringify(r.fields||{}),status:r.status||"new"});
@@ -5044,10 +5124,19 @@ async function pullReports(){
       if(x.status&&x.status!==ex.status){ex.status=x.status;ch=true;}
       if(x.note!=null&&x.note!==ex.note){ex.note=x.note;ch=true;}
       if(!ex.synced){ex.synced=true;ch=true;}
+      if(x.payload&&!ex.dirty){try{const nf=JSON.parse(x.payload);if(JSON.stringify(nf)!==JSON.stringify(ex.fields||{})){ex.fields=nf;ch=true;}}catch(e){}}
     }
   });
   if(ch)saveReports(cur);
   return ch;
+}
+function saveReportFields(id,fields){
+  const all=getReports(),r=all.find(x=>x.id===id);if(!r)return;
+  r.fields=fields;r.dirty=syncOn();saveReports(all);
+  if(!syncOn())return;
+  postToSheets({action:"updateReport",id,payload:JSON.stringify(fields)}).then(res=>{
+    if(res&&res.ok){const c=getReports(),x=c.find(z=>z.id===id);if(x){delete x.dirty;saveReports(c);}}
+  }).catch(()=>{});
 }
 function setReportStatus(id,status,note){
   const all=getReports(),r=all.find(x=>x.id===id);if(!r)return;
@@ -5143,11 +5232,15 @@ function renderReportForm(type){
     const ty=F("Ослын төрөл",sel(INC_TYPES,INC_TYPES[0]));
     const pl=F("Болсон газар",txt("Цех, мөр, тоног төхөөрөмж"),true);
     const inj=F("Гэмтсэн хүн (байхгүй бол хоосон)",txt("Нэр"));
+    const ia=F("Гэмтсэн хүний нас",el("input",{className:"inp",type:"number",min:"14",max:"99",placeholder:"Нас"}));
+    const ip=F("Гэмтсэн хүний албан тушаал",txt("Жишээ: Оёдолчин"));
+    const ie=F("Тухайн ажилд ажилласан хугацаа",txt("Жишээ: 2 жил 3 сар"));
     const lv=F("Гэмтлийн зэрэг",sel(INJ_LEVELS,INJ_LEVELS[0]));
+    const bp=F("Гэмтсэн биеийн хэсэг",txt("Жишээ: баруун гарын хуруу"));
     const ds=F("Юу болсон бэ?",area("Ослын явц, шалтгааныг дэс дараатай бичнэ үү"),true);
     const ac=F("Авсан яаралтай арга хэмжээ",area("Анхны тусламж, ажлыг зогсоосон г.м.",2));
     const wt=F("Гэрч",txt("Гэрчийн нэр"));
-    get=()=>({ok:idt.value&&pl.value.trim()&&ds.value.trim(),f:{incDate:isoToMn(idt.value),incTime:itm.value,incType:ty.value,place:pl.value.trim(),injured:inj.value.trim(),injury:lv.value,desc:ds.value.trim(),action:ac.value.trim(),witness:wt.value.trim()}});
+    get=()=>({ok:idt.value&&pl.value.trim()&&ds.value.trim(),f:{incDate:isoToMn(idt.value),incTime:itm.value,incType:ty.value,place:pl.value.trim(),injured:inj.value.trim(),injuredAge:ia.value,injuredPos:ip.value.trim(),injuredExp:ie.value.trim(),bodyPart:bp.value.trim(),injury:lv.value,desc:ds.value.trim(),action:ac.value.trim(),witness:wt.value.trim()}});
   }
   const sb=el("button",{className:"btn btn-p",style:{marginTop:"18px",background:"linear-gradient(135deg,"+T.c+",#0d3a1f)"}},["📨 Илгээх"]);
   sb.onclick=async()=>{
@@ -5178,12 +5271,51 @@ function renderReportDone(rep,synced){
   cd.appendChild(b1);cd.appendChild(b2);pg.appendChild(cd);app.appendChild(pg);
 }
 
+// ── Осол судлах / акт (менежер) ──
+function showIncidentInvestigation(rep,onDone){
+  const f=Object.assign({},rep.fields||{});
+  const ov=el("div",{className:"modal-overlay"});
+  const mc=el("div",{className:"modal-card",style:{maxWidth:"460px",maxHeight:"92vh",overflowY:"auto"}});
+  mc.appendChild(h("div",{className:"modal-title"},["📋 Осол судлах · акт"]));
+  mc.appendChild(h("div",{style:{fontSize:"12px",color:"var(--mut)",marginBottom:"6px"}},[repLabel(rep)+" · "+(f.incDate||rep.date)]));
+  const L=t=>h("div",{className:"inp-label",style:{marginTop:"8px"}},[t]);
+  const sel=(opts,def)=>{const s=el("select",{className:"sel"});s.appendChild(el("option",{value:""},["— сонгох —"]));opts.forEach(o=>{const op=el("option",{value:o},[o]);if(o===def)op.selected=true;s.appendChild(op);});return s;};
+  const area=(v,ph)=>{const a=el("textarea",{className:"inp",rows:"2",placeholder:ph||"",style:{resize:"vertical"},maxlength:"600"});a.value=v||"";return a;};
+  const num=v=>el("input",{className:"inp",type:"number",min:"0",value:v==null?"":String(v),placeholder:"0"});
+  const txt=(v,ph)=>el("input",{className:"inp",type:"text",value:v||"",placeholder:ph||"",maxlength:"80"});
+  const cause=sel(INC_CAUSES,f.cause),causeNote=area(f.causeNote,"Үндсэн шалтгааныг тодорхой бичнэ үү");
+  const prevent=area(f.prevent,"Дахин давтагдахаас сэргийлэх арга хэмжээ"),prevOwner=txt(f.prevOwner,"Хариуцагч"),prevDue=el("input",{className:"inp",type:"date",value:f.prevDue?mnToISO(f.prevDue):""});
+  const prop=num(f.propCost),med=num(f.medCost),lost=num(f.lostDays);
+  const hosp=txt(f.hospital,"Эмнэлэг / эмчилгээний байгууллага");
+  const actNo=txt(f.actNo,"Актын №"),actDate=el("input",{className:"inp",type:"date",value:f.actDate?mnToISO(f.actDate):""}),inv=txt(f.investigator,"Шалгасан хүн / комисс");
+  const g2=(a,b)=>h("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"8px"}},[a,b]);
+  [["Ослын шалтгаан (ангилал)",cause],["Шалтгааны тайлбар",causeNote],["Давтагдахаас сэргийлэх арга хэмжээ",prevent]].forEach(([t,n])=>{mc.appendChild(L(t));mc.appendChild(n);});
+  mc.appendChild(g2(h("div",{},[L("Хариуцагч"),prevOwner]),h("div",{},[L("Биелүүлэх хугацаа"),prevDue])));
+  mc.appendChild(h("div",{style:{height:"1px",background:"var(--bdr)",margin:"14px 0 2px"}}));
+  mc.appendChild(g2(h("div",{},[L("Эд хөрөнгийн хохирол ₮"),prop]),h("div",{},[L("Эмчилгээний зардал ₮"),med])));
+  mc.appendChild(g2(h("div",{},[L("Алдсан ажлын өдөр"),lost]),h("div",{},[L("Эмнэлэг"),hosp])));
+  mc.appendChild(h("div",{style:{height:"1px",background:"var(--bdr)",margin:"14px 0 2px"}}));
+  mc.appendChild(g2(h("div",{},[L("Ослын акт №"),actNo]),h("div",{},[L("Актын огноо"),actDate])));
+  mc.appendChild(L("Шалгасан хүн / комисс"));mc.appendChild(inv);
+  const row=h("div",{style:{display:"flex",gap:"8px",marginTop:"16px"}});
+  const cn=el("button",{className:"btn btn-o",style:{flex:"1"}},["Цуцлах"]);cn.onclick=()=>ov.remove();
+  const sv=el("button",{className:"btn btn-p",style:{flex:"1"}},["Хадгалах"]);
+  sv.onclick=()=>{
+    Object.assign(f,{cause:cause.value,causeNote:causeNote.value.trim(),prevent:prevent.value.trim(),prevOwner:prevOwner.value.trim(),prevDue:prevDue.value?isoToMn(prevDue.value):"",
+      propCost:Math.max(0,+prop.value||0),medCost:Math.max(0,+med.value||0),lostDays:Math.max(0,+lost.value||0),hospital:hosp.value.trim(),
+      actNo:actNo.value.trim(),actDate:actDate.value?isoToMn(actDate.value):"",investigator:inv.value.trim()});
+    saveReportFields(rep.id,f);ov.remove();toast("Ослын судалгаа хадгалагдлаа ✓");onDone();
+  };
+  row.appendChild(cn);row.appendChild(sv);mc.appendChild(row);
+  ov.appendChild(mc);ov.onclick=e=>{if(e.target===ov)ov.remove();};document.body.appendChild(ov);
+}
+
 // ── Менежерийн "Мэдээлэл" таб ──
 let _repUI={type:"all",status:"active"};
 function exportReportsCSV(list){
   downloadCSV("ХАБЭА_мэдээлэл_"+toDay()+".csv",["Төрөл","Огноо","Цаг","Нэр","Тасаг","Байршил","Дэлгэрэнгүй","Бусад","Статус","Тэмдэглэл"],
     list.map(r=>{const f=r.fields||{};return[(REPORT_TYPES[r.type]||{}).l||r.type,r.date,r.time,r.name,r.dept,f.place||"",f.desc||"",
-      r.type==="incident"?[f.incDate,f.incTime,f.incType,"Гэмтсэн: "+(f.injured||"—"),f.injury,"Арга хэмжээ: "+(f.action||""),"Гэрч: "+(f.witness||"")].join(" | "):r.type==="risk"?[f.title,f.cat,"P"+f.p+"×N"+f.n+"×H"+f.h+"="+calcR(f.p,f.n,f.h),f.measures].join(" | "):[f.hazardType,f.urgency].join(" | "),
+      r.type==="incident"?[f.incDate,f.incTime,f.incType,"Гэмтсэн: "+(f.injured||"—")+(f.injuredAge?" ("+f.injuredAge+" нас)":"")+(f.injuredPos?", "+f.injuredPos:"")+(f.injuredExp?", ажилласан "+f.injuredExp:"")+(f.bodyPart?", "+f.bodyPart:""),f.injury,"Арга хэмжээ: "+(f.action||""),"Гэрч: "+(f.witness||""),"Шалтгаан: "+[f.cause,f.causeNote].filter(Boolean).join(" — "),"Сэргийлэх: "+(f.prevent||""),"Хохирол: "+money((+f.propCost||0)+(+f.medCost||0)),"Алдсан өдөр: "+(f.lostDays||0),"Акт: "+(f.actNo||"")].join(" | "):r.type==="risk"?[f.title,f.cat,"P"+f.p+"×N"+f.n+"×H"+f.h+"="+calcR(f.p,f.n,f.h),f.measures].join(" | "):[f.hazardType,f.urgency].join(" | "),
       REPORT_STATUS[r.status]||r.status,r.note||""];}));
 }
 function buildReportsTab(body,rerender,go){
@@ -5221,12 +5353,17 @@ function buildReportsTab(body,rerender,go){
       if(f.urgency&&f.urgency.indexOf("Яаралтай")===0)c.appendChild(el("span",{className:"badge bg-r",style:{marginTop:"6px"}},["🔥 Яаралтай"]));
       if(f.desc)line(f.desc);
       if(r.type==="risk"){const fn=f.n!==undefined?f.n:(f.s||1),fh=f.h||1,sc=calcR(f.p,fn,fh),lv=riskLevel(sc);c.appendChild(h("div",{style:{marginTop:"6px"}},[h("span",{style:{background:lv.bg,color:lv.fg,padding:"3px 10px",borderRadius:"10px",fontSize:"11px",fontWeight:"700"}},["P"+f.p+"×N"+fn+"×H"+fh+" = "+sc+" · "+lv.full]),h("span",{style:{fontSize:"11px",color:"var(--mut)",marginLeft:"8px"}},[f.cat||""])]));if(f.measures)line("💡 "+f.measures);}
-      if(r.type==="incident"){line("📍 "+(f.place||"")+" · "+(f.incDate||"")+" "+(f.incTime||"")+" · "+(f.incType||""));line("🤕 "+(f.injured||"—")+" · "+(f.injury||""));if(f.action)line("🛠️ "+f.action);if(f.witness)line("👁️ Гэрч: "+f.witness);}
+      if(r.type==="incident"){line("📍 "+(f.place||"")+" · "+(f.incDate||"")+" "+(f.incTime||"")+" · "+(f.incType||""));line("🤕 "+(f.injured||"—")+(f.injuredAge?" · "+f.injuredAge+" нас":"")+(f.injuredPos?" · "+f.injuredPos:"")+(f.injuredExp?" · ажилласан "+f.injuredExp:"")+" · "+(f.injury||"")+(f.bodyPart?" · "+f.bodyPart:""));if(f.action)line("🛠️ "+f.action);if(f.witness)line("👁️ Гэрч: "+f.witness);
+        if(f.cause||f.causeNote)line("🔎 Шалтгаан: "+[f.cause,f.causeNote].filter(Boolean).join(" — "));
+        if(f.prevent)line("🛡️ Сэргийлэх: "+f.prevent+(f.prevOwner?" · "+f.prevOwner:"")+(f.prevDue?" · "+f.prevDue:""));
+        const loss=(+f.propCost||0)+(+f.medCost||0);if(loss||f.lostDays)line("💸 Хохирол: "+money(loss)+" · алдсан ажлын өдөр: "+(f.lostDays||0));
+        if(f.actNo)line("📄 Акт №"+f.actNo+(f.actDate?" · "+f.actDate:"")+(f.investigator?" · "+f.investigator:""));}
       if(r.note)line("📝 "+r.note);
       const bt=el("div",{style:{display:"flex",gap:"6px",flexWrap:"wrap",marginTop:"10px"}});
       if(r.status==="new"){const b=el("button",{className:"btn btn-o btn-sm",style:{flex:"1"}},["👁️ Хянаж эхлэх"]);b.onclick=()=>{setReportStatus(r.id,"seen");rerender();};bt.appendChild(b);}
       if(r.status!=="done"){const b=el("button",{className:"btn btn-p btn-sm",style:{flex:"1"}},["✓ Шийдвэрлэсэн"]);b.onclick=()=>{askInput("Авсан хамгаалах арга хэмжээ / тэмдэглэл (сонголттой):",r.note||"",n=>{setReportStatus(r.id,"done",String(n).trim());rerender();});};bt.appendChild(b);}
       else{const b=el("button",{className:"btn btn-o btn-sm",style:{flex:"1"}},["↺ Дахин нээх"]);b.onclick=()=>{setReportStatus(r.id,"seen");rerender();};bt.appendChild(b);}
+      if(r.type==="incident"){const b=el("button",{className:"btn btn-o btn-sm",style:{flex:"1"}},[(f.actNo||f.cause?"✏️ Судалгаа":"📋 Судлах · акт")]);b.onclick=()=>showIncidentInvestigation(r,rerender);bt.appendChild(b);}
       if(r.type!=="incident"){const b=el("button",{className:"btn btn-o btn-sm",style:{flex:"1"}},["➕ Эрсдэлийн бүртгэлд"]);b.onclick=()=>{
         _riskPrefill=r.type==="risk"?{title:f.title,desc:f.desc||"",dept:r.dept,cat:f.cat||RISK_CATS[0],p:f.p||3,n:(f.n!==undefined?f.n:(f.s||2)),h:f.h||1,measures:f.measures||"",owner:"",status:"open"}:{title:(f.hazardType||"Аюул")+" — "+(f.place||""),desc:f.desc||"",dept:r.dept,cat:RISK_CATS.indexOf(f.hazardType)>=0?f.hazardType:RISK_CATS[0],owner:"",measures:"",status:"open"};
         if(r.status==="new")setReportStatus(r.id,"seen");go("risks");};bt.appendChild(b);}
