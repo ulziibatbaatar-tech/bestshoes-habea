@@ -7,7 +7,7 @@
 <meta http-equiv="Pragma" content="no-cache"/>
 <meta http-equiv="Expires" content="0"/>
 <title>BEST SHOES — ХАБЭА</title>
-<meta name="version" content="202612220930">
+<meta name="version" content="202612221130">
 <meta name="theme-color" content="#1a6a3a"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
@@ -374,7 +374,7 @@ function pruneBlacklist() {
       const idx = ws.findIndex(w => normName(w.name) === normName(b.name));
       if (idx > -1) { ws.splice(idx, 1); changed = true; }
     });
-    if (changed) { saveWrks(ws); syncWorkers(ws); }
+    if (changed) { saveWrks(ws); syncWorkers(ws,false); }
   }
 }
 
@@ -572,7 +572,60 @@ async function flushQueue(){
   }
   saveQueue(rem);
 }
-async function syncWorkers(workers){await postToSheets({action:"syncWorkers",workers});}
+// ── Төв мэдээлэл: ажилтны жагсаалт, зааварчилгаа ──
+var LS_KEY="habea_admin_key",LS_WMASTER="habea_workers_master",LS_WDIRTY="habea_workers_dirty",LS_WSINCE="habea_workers_since",LS_IDIRTY="habea_instr_dirty";
+function rawGet(k){try{return localStorage.getItem(k)||"";}catch(e){return "";}}
+function rawSet(k,v){try{v?localStorage.setItem(k,v):localStorage.removeItem(k);}catch(e){}}
+async function postAdmin(payload,ask){
+  let key=rawGet(LS_KEY);
+  if(!key&&ask)key=(window.prompt("Админ түлхүүр (бүх утсанд хадгалахад нэг удаа асууна):")||"").trim();
+  if(!key)return {ok:false,error:"no_key"};
+  try{
+    const res=await(await fetch(SCRIPT_URL,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({...payload,key})})).json();
+    if(res.saved)rawSet(LS_KEY,key);
+    else if(res.error==="bad_key")rawSet(LS_KEY,"");
+    return res;
+  }catch(e){return {ok:false,error:"network"};}
+}
+function publishResult(res,ask){
+  if(!ask)return;
+  if(res.saved)return toast("Бүх утсанд хадгалагдлаа ✓");
+  const why={bad_key:"түлхүүр буруу",no_key:"түлхүүр оруулаагүй",network:"интернэт холболтгүй"}[res.error]||res.error||"Apps Script шинэчлэгдээгүй";
+  toast("Зөвхөн энэ төхөөрөмжид хадгалагдлаа: "+why,"err");
+}
+async function syncWorkers(workers,ask=true){
+  if(!ask&&!rawGet(LS_KEY))return;
+  rawSet(LS_WDIRTY,"1");
+  const res=await postAdmin({action:"syncWorkers",workers,removed:getBlacklist(),since:rawGet(LS_WSINCE)},ask);
+  if(res.saved){rawSet(LS_WDIRTY,"");rawSet(LS_WMASTER,"1");await fetchWorkersFromSheets();} // серверийн эцсийн жагсаалтыг буцааж авна
+  publishResult(res,ask);
+}
+async function publishInstructions(list,ask=true){
+  rawSet(LS_IDIRTY,"1");
+  const res=await postAdmin({action:"saveInstructions",instructions:list},ask);
+  if(res.saved)rawSet(LS_IDIRTY,"");
+  publishResult(res,ask);
+}
+function addWorkerRemote(worker){
+  fetch(SCRIPT_URL,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({action:"addWorker",worker})}).catch(()=>{});
+}
+function applyMasterWorkers(res){
+  if(rawGet(LS_WDIRTY)||!res.workers.length)return;
+  lsSet(K.blacklist,res.removed||[]);
+  saveWrks(res.workers.map(({added,...w})=>w));
+  rawSet(LS_WMASTER,"1");rawSet(LS_WSINCE,String(res.now||""));
+}
+// Апп нээгдэхэд дуудна. Зааварчилгаа өөрчлөгдсөн бол true буцаана.
+async function pullContent(){
+  if(rawGet(LS_WDIRTY))await syncWorkers(getWrks(),false);
+  await fetchWorkersFromSheets();
+  if(rawGet(LS_IDIRTY)){if(getInstructions())await publishInstructions(getInstructions(),false);return false;}
+  const res=await getFromSheets({action:"getInstructions"});
+  if(!res||!res.ok||!Array.isArray(res.instructions))return false;
+  const next=res.instructions.length?res.instructions:null;
+  if(JSON.stringify(next)===JSON.stringify(getInstructions()))return false;
+  saveInstructions(next);return true;
+}
 async function fetchTodayFromSheets(date){
   const res=await getFromSheets({action:"getToday",date:date||toDay()});
   if(!res||!res.ok||!Array.isArray(res.records))return[];
@@ -581,6 +634,7 @@ async function fetchTodayFromSheets(date){
 async function fetchWorkersFromSheets(){
   const res=await getFromSheets({action:"getWorkers"});
   if(!res||!res.ok||!Array.isArray(res.workers))return null;
+  if(res.master){applyMasterWorkers(res);return null;}
   return res.workers;
 }
 
@@ -701,7 +755,7 @@ function autoSaveWorker(w){
     // ── Шинэ ажилтан: хадгалж, 🆕 тэмдэглэнэ ──
     saveWrks([...ws,w]);
     markAsNew(w.name);
-    syncWorkers([...ws,w]); // Sheets-тэй синк — шинэ ажилтан нэмэгдлээ
+    addWorkerRemote(w); // Sheets-тэй синк — шинэ ажилтан нэмэгдлээ
   }else{
     // ── Байгаа ажилтан: утас болон бусад мэдээллийг шинэчлэх ──
     const updated={...ws[idx]};
@@ -2900,6 +2954,7 @@ function renderWorkerForm(onDone,onBack){
     const div=el("div",{className:"fadeUp"});
     const card=el("div",{className:"card",style:{marginTop:"8px"}});
     card.appendChild(h("div",{className:"card-head"},["📋 Аюулгүй ажиллагааны санамж"]));
+    pullContent().then(ch=>{if(ch&&step===1)render();}).catch(()=>{});
     const activeInstr=getInstructions()||INSTRUCTIONS;
     activeInstr.forEach((txt,i)=>{const r=h("div",{className:"instr-item"});r.appendChild(h("div",{className:"instr-num"},[String(i+1)]));r.appendChild(h("div",{className:"instr-txt"},[txt]));card.appendChild(r);});
     const cw=el("div",{className:"confirm-wrap"});
@@ -3871,7 +3926,7 @@ function renderManager(onLogout){
       _instrList.forEach(t=>_addInstrRow(t));sc.appendChild(_instrWrap);
       const _addBtn=el("button",{className:"btn btn-o btn-sm",style:{marginBottom:"8px"}},["+ Нэмэх"]);_addBtn.onclick=()=>_addInstrRow("");sc.appendChild(_addBtn);
       const _saveBtn=el("button",{className:"btn btn-p btn-sm",style:{marginBottom:"4px"}},["💾 Хадгалах"]);
-      _saveBtn.onclick=()=>{const _vals=_instrTAs.map(t=>(t.textContent||"").trim()).filter(t=>t.length>0);if(!_vals.length)return toast("Дор хаяж 1 зааварчилгаа оруулна уу","err");saveInstructions(_vals);toast("Хадгалагдлаа ✓");};
+      _saveBtn.onclick=()=>{const _vals=_instrTAs.map(t=>(t.textContent||"").trim()).filter(t=>t.length>0);if(!_vals.length)return toast("Дор хаяж 1 зааварчилгаа оруулна уу","err");saveInstructions(_vals);publishInstructions(_vals);};
       const _rstBtn=el("button",{className:"btn btn-o btn-sm"},["↩ Анхны зааварчилгаа"]);
       _rstBtn.onclick=()=>{if(confirm("Анхны зааварчилгааг сэргээх үү?")){saveInstructions(null);toast("Сэргээгдлээ ✓");render();}};
       sc.appendChild(_saveBtn);sc.appendChild(_rstBtn);
@@ -5379,6 +5434,7 @@ function buildReportsTab(body,rerender,go){
 // 🌱 SEED WORKERS
 // ════════════════════════════════════════════════════════════
 (function seedWorkers(){
+  if(rawGet(LS_WMASTER))return; // төв жагсаалттай бол анхны жагсаалт нэмэхгүй
   const SEED=[
     {name:"Баттөгс",department:"Гүйцэтгэл",position:"Ажилтан",phone:""},
     {name:"Бат-Эрдэнэ",department:"Гүйцэтгэл",position:"Ажилтан",phone:""},
@@ -5446,6 +5502,7 @@ function buildReportsTab(body,rerender,go){
 })();
 
 renderHome();
+pullContent().catch(()=>{});
 </script>
 </body>
 </html>
